@@ -1,0 +1,54 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = 'cj.netos'
+version = property('releaseVersion')
+sourceCompatibility = JavaVersion.VERSION_1_8
+targetCompatibility = JavaVersion.VERSION_1_8
+
+repositories {
+    if (findProperty('suiteRepo')) {
+        maven { url = uri(findProperty('suiteRepo')) }
+    }
+    mavenCentral()
+}
+
+sourceSets {
+    main {
+        java.srcDirs = ['src']
+    }
+    contractCheck {
+        java.srcDirs = ['checks']
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += output + compileClasspath
+    }
+}
+configurations.contractCheckImplementation.extendsFrom(configurations.implementation, configurations.api)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+publishing {
+    publications {
+        javaLibrary(MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        // A local staging directory. No package upload is configured by default.
+        maven { url = uri(findProperty('suiteRepo') ?: "${buildDir}/local-repo") }
+    }
+}
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.13.2'
+}
+
+task checkModelProtocols(type: JavaExec, dependsOn: contractCheckClasses) {
+    classpath = sourceSets.contractCheck.runtimeClasspath
+    main = 'cj.studio.ecm.llm.ModelProtocolCheck'
+}
+check.dependsOn checkModelProtocols
